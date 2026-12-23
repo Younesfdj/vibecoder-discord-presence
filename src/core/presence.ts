@@ -116,7 +116,8 @@ export function renderActivity(config: UserConfig, state: AggregatedState, now: 
   const codex = state.providers?.includes('codex') ?? false;
   if (codex) {
     const title = claude ? 'Claude Code + Codex' : 'Codex';
-    if (!payload.state && payload.details && payload.details !== title) payload.state = payload.details;
+    const hasCustomDetails = config.theme !== 'minimal' || config.overrides?.details !== undefined;
+    if (hasCustomDetails && !payload.state && payload.details !== title) payload.state = payload.details;
     payload.details = title;
     payload.statusDisplayType = 2;
   }

@@ -22,6 +22,6 @@ export async function restart(_args: string[] = []): Promise<void> {
   } else {
     // It spawns detached; if no session is live it may have already idle-exited.
     console.log(`${ui.check} ${ui.bold('daemon restart triggered')}`);
-    console.log(ui.dim('  (it shows a card once a Claude Code session is active)'));
+    console.log(ui.dim('  (it shows a card once a Claude Code or Codex session is active)'));
   }
 }

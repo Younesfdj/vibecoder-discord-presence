@@ -17,6 +17,7 @@ test('legacy Claude markers and Codex share a card until either session ends or 
   assert.equal(both.statusDisplayType, 2);
   const codexOnly = renderActivity(config, aggregate([codex], now)!, now);
   assert.equal(codexOnly.details, 'Codex');
+  assert.equal(codexOnly.state, undefined);
   assert.match(codexOnly.largeImageKey!, /codex\.gif$/);
   assert.equal(aggregate([claude, codex], now + STALE_AFTER_MS + 1), null);
 });
