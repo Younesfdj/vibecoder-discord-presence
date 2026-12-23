@@ -59,7 +59,7 @@ function previewCard(theme: Theme, config?: UserConfig): string {
   const now = Date.now();
   const sample = sampleState(now);
   const p = config
-    ? renderActivity(config, { ...sample, providers: ['claude', 'codex'], sessionCount: 2 }, now)
+    ? renderActivity(config, { ...sample, providers: ['claude', 'codex'], claudeState: 'editing', sessionCount: 2 }, now)
     : renderPresence(theme, sample, now);
 
   const lines: string[] = [];

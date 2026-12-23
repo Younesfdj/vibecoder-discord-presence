@@ -63,6 +63,8 @@ export interface UserConfig {
   clientId?: string;
   mascotUrls?: Partial<Record<Provider, string>>;
   showMascots?: boolean;
+  /** Base HTTPS URL for the bundled activity artwork. */
+  mascotAssetBaseUrl?: string;
 }
 
 export type Provider = "claude" | "codex";
@@ -89,6 +91,8 @@ export interface SessionMarker {
 export interface AggregatedState {
   sessionCount: number;
   providers?: Provider[];
+  /** Latest Claude Code activity, even when Codex updated more recently. */
+  claudeState?: ActivityState;
   startedAt: number; // earliest start across live sessions
   transcriptPath?: string; // current session's transcript, for daemon enrichment
   project?: string;

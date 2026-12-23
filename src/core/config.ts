@@ -59,6 +59,7 @@ export function readUserConfig(configPath: string): UserConfig {
           : DEFAULT_CONFIG.theme,
       overrides:
         typeof parsed.overrides === 'object' && parsed.overrides !== null ? parsed.overrides : {},
+      mascotAssetBaseUrl: httpsUrl(parsed.mascotAssetBaseUrl),
       showMascots: typeof parsed.showMascots === 'boolean' ? parsed.showMascots : undefined,
       mascotUrls: {
         claude: httpsUrl(parsed.mascotUrls?.claude),

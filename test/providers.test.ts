@@ -7,13 +7,18 @@ import type { SessionMarker } from '../src/types';
 
 test('legacy Claude markers and Codex share a card until either session ends or expires', () => {
   const now = 10_000_000;
-  const claude: SessionMarker = { id: 'a', startedAt: now - 100, heartbeat: now };
+  const claude: SessionMarker = { id: 'a', startedAt: now - 100, heartbeat: now - 1, state: 'editing' };
   const codex: SessionMarker = { id: 'codex-a', provider: 'codex', startedAt: now, heartbeat: now };
   const config = { theme: 'minimal' } as const;
   const both = renderActivity(config, aggregate([claude, codex], now)!, now);
   assert.equal(both.details, 'Claude Code + Codex');
-  assert.match(both.largeImageKey!, /claude\.gif$/);
-  assert.match(both.smallImageKey!, /codex\.gif$/);
+  assert.match(both.largeImageKey!, /duo-editing\.gif$/);
+  assert.equal(both.largeImageText, 'Claude Code + Codex');
+  assert.equal(both.smallImageKey, undefined);
+  const next = renderActivity(config, aggregate([{ ...claude, state: 'waiting' }, codex], now)!, now);
+  assert.match(next.largeImageKey!, /duo-waiting\.gif$/);
+  const claudeOnly = renderActivity(config, aggregate([claude], now)!, now);
+  assert.match(claudeOnly.largeImageKey!, /claude-editing\.gif$/);
   assert.equal(both.statusDisplayType, 2);
   const codexOnly = renderActivity(config, aggregate([codex], now)!, now);
   assert.equal(codexOnly.details, 'Codex');

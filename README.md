@@ -43,7 +43,9 @@ hooks. Start a new Claude Code session to pick up changes to its hooks.
 Keep Discord Desktop running and use `vdp status` to check both providers.
 
 When both tools have active sessions, VDP shows **Claude Code + Codex** on a
-single card with both mascots. The shared Discord application's profile title
+single card with both mascots side by side in the large image. Claude's artwork
+follows its own latest activity, even when Codex was the last tool to update.
+The shared Discord application's profile title
 is controlled by its owner. The combined label appears in the member list and
 card's details. Session activity comes from lifecycle hooks and expires if a
 tool closes without sending a session-end event.
@@ -87,7 +89,7 @@ preview as you go.
 | `vdp stop` / `vdp restart` | Control the background process                 |
 | `vdp uninstall [--purge]`  | Remove it (`--purge` also deletes your config) |
 
-The mascots are served from the project’s public GitHub repository. Discord fetches the images. Set `mascotUrls.claude` and `mascotUrls.codex` in VDP’s config for custom HTTPS image URLs.
+The mascots are served from the project’s public GitHub repository. Discord fetches the images. Set `mascotUrls.claude` and `mascotUrls.codex` in VDP’s config for custom HTTPS image URLs on single-tool cards. The joint card uses the bundled activity artwork.
 
 ## Privacy
 

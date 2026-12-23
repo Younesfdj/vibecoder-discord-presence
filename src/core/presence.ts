@@ -8,7 +8,7 @@
  * Discord's fixed slots. Pure and deterministic — `now` is passed in, not read.
  */
 import { resolveTheme } from "./config";
-import type { AggregatedState, PresencePayload, Theme, UserConfig } from '../types';
+import type { ActivityState, AggregatedState, PresencePayload, Theme, UserConfig } from '../types';
 
 type Values = Record<string, string>;
 
@@ -104,9 +104,15 @@ export function renderPresence(theme: Theme, state: AggregatedState, now: number
 }
 
 const ART_ROOT = 'https://raw.githubusercontent.com/Younesfdj/vibecoder-discord-presence/master/assets/mascots';
-export const MASCOT_URLS = {
-  claude: `${ART_ROOT}/claude.gif`,
-  codex: `${ART_ROOT}/codex.gif`,
+const CLAUDE_ART: Record<ActivityState, string> = {
+  idle: 'idle',
+  thinking: 'thinking',
+  editing: 'editing',
+  running: 'running',
+  searching: 'reading',
+  browsing: 'reading',
+  delegating: 'delegating',
+  waiting: 'waiting',
 };
 
 /** Fit all currently active tools on one Discord card. */
@@ -122,12 +128,19 @@ export function renderActivity(config: UserConfig, state: AggregatedState, now: 
     payload.statusDisplayType = 2;
   }
   if (config.showMascots ?? (config.theme === 'minimal' || codex)) {
-    const provider = claude ? 'claude' : 'codex';
-    payload.largeImageKey = config.mascotUrls?.[provider] ?? MASCOT_URLS[provider];
-    payload.largeImageText = claude ? 'Claude Code' : 'Codex';
+    const base = (config.mascotAssetBaseUrl ?? ART_ROOT).replace(/\/+$/, '');
+    const claudeArt = CLAUDE_ART[state.claudeState ?? 'idle'] ?? 'idle';
     if (claude && codex) {
-      payload.smallImageKey = config.mascotUrls?.codex ?? MASCOT_URLS.codex;
-      payload.smallImageText = 'Codex';
+      payload.largeImageKey = `${base}/duo-${claudeArt}.gif`;
+      payload.largeImageText = 'Claude Code + Codex';
+      delete payload.smallImageKey;
+      delete payload.smallImageText;
+    } else if (claude) {
+      payload.largeImageKey = config.mascotUrls?.claude ?? `${base}/claude-${claudeArt}.gif`;
+      payload.largeImageText = 'Claude Code';
+    } else {
+      payload.largeImageKey = config.mascotUrls?.codex ?? `${base}/codex.gif`;
+      payload.largeImageText = 'Codex';
     }
   }
   return payload;

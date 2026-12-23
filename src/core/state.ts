@@ -107,11 +107,16 @@ export function aggregate(
   if (live.length === 0) return null;
 
   const current = live.reduce((a, b) => (b.heartbeat > a.heartbeat ? b : a));
+  const claude = live.reduce<SessionMarker | undefined>((latest, marker) => {
+    if ((marker.provider ?? 'claude') !== 'claude') return latest;
+    return !latest || marker.heartbeat > latest.heartbeat ? marker : latest;
+  }, undefined);
   const startedAt = live.reduce((min, m) => Math.min(min, m.startedAt), Infinity);
 
   return {
     sessionCount: live.length,
     providers: [...new Set(live.map((marker) => marker.provider ?? 'claude'))],
+    claudeState: claude?.state,
     startedAt,
     transcriptPath: current.transcriptPath,
     project: current.project,
