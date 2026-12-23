@@ -7,7 +7,8 @@
  * (e.g. `status-{state}` -> `status-editing`), and maps everything onto
  * Discord's fixed slots. Pure and deterministic — `now` is passed in, not read.
  */
-import type { AggregatedState, PresencePayload, Theme } from '../types';
+import { resolveTheme } from "./config";
+import type { AggregatedState, PresencePayload, Theme, UserConfig } from '../types';
 
 type Values = Record<string, string>;
 
@@ -99,5 +100,34 @@ export function renderPresence(theme: Theme, state: AggregatedState, now: number
     .slice(0, 2); // Discord allows at most two buttons
   if (buttons.length > 0) payload.buttons = buttons;
 
+  return payload;
+}
+
+const ART_ROOT = 'https://raw.githubusercontent.com/Younesfdj/vibecoder-discord-presence/master/assets/mascots';
+export const MASCOT_URLS = {
+  claude: `${ART_ROOT}/claude.gif`,
+  codex: `${ART_ROOT}/codex.gif`,
+};
+
+/** Fit all currently active tools on one Discord card. */
+export function renderActivity(config: UserConfig, state: AggregatedState, now: number): PresencePayload {
+  const payload = renderPresence(resolveTheme(config), state, now);
+  const claude = state.providers?.includes('claude') ?? true;
+  const codex = state.providers?.includes('codex') ?? false;
+  if (codex) {
+    const title = claude ? 'Claude Code + Codex' : 'Codex';
+    if (!payload.state && payload.details && payload.details !== title) payload.state = payload.details;
+    payload.details = title;
+    payload.statusDisplayType = 2;
+  }
+  if (config.showMascots ?? (config.theme === 'minimal' || codex)) {
+    const provider = claude ? 'claude' : 'codex';
+    payload.largeImageKey = config.mascotUrls?.[provider] ?? MASCOT_URLS[provider];
+    payload.largeImageText = claude ? 'Claude Code' : 'Codex';
+    if (claude && codex) {
+      payload.smallImageKey = config.mascotUrls?.codex ?? MASCOT_URLS.codex;
+      payload.smallImageText = 'Codex';
+    }
+  }
   return payload;
 }

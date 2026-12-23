@@ -111,6 +111,7 @@ export function aggregate(
 
   return {
     sessionCount: live.length,
+    providers: [...new Set(live.map((marker) => marker.provider ?? 'claude'))],
     startedAt,
     transcriptPath: current.transcriptPath,
     project: current.project,

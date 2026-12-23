@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { isProcessAlive, readLock, spawnDaemon } from '../core/daemon-state';
 import { removeSessionMarker, updateSessionMarker } from '../core/state';
-import type { ActivityState, SessionMarker } from '../types';
+import type { ActivityState, Provider, SessionMarker } from '../types';
 
 interface HookPayload {
   session_id?: string;
@@ -75,6 +75,9 @@ function toolActivity(payload: HookPayload): Activity {
       return { state: 'editing', activity: file ? `Editing ${file}` : 'Editing', file };
     case 'Read':
       return { state: 'searching', activity: file ? `Reading ${file}` : 'Reading', file };
+    case 'apply_patch':
+      return { state: 'editing', activity: 'Editing files' };
+    case 'exec_command':
     case 'Bash':
       return { state: 'running', activity: 'Running a command' };
     case 'Grep':
@@ -128,12 +131,13 @@ function ensureDaemon(): void {
   spawnDaemon(); // no lock, or a stale one — the daemon's acquireLock settles races
 }
 
-export async function runHook(args: string[] = []): Promise<void> {
+export async function runHook(args: string[] = [], provider: Provider = 'claude'): Promise<void> {
   try {
     const event = args[0] ?? 'unknown';
     const payload = parsePayload(readStdin()) ?? {};
-    const id = payload.session_id ?? process.env.CLAUDE_CODE_SESSION_ID;
-    if (!id) return; // can't attribute activity without a session id
+    const sessionId = payload.session_id ?? process.env.CLAUDE_CODE_SESSION_ID;
+    if (typeof sessionId !== 'string' || !/^[A-Za-z0-9_-]+$/.test(sessionId)) return;
+    const id = provider === 'codex' ? `codex-${sessionId}` : sessionId;
 
     if (event === 'session-end') {
       removeSessionMarker(id);
@@ -144,9 +148,10 @@ export async function runHook(args: string[] = []): Promise<void> {
     const cwd = payload.cwd ?? process.cwd();
     const a = activityFor(event, payload);
     const patch: Partial<SessionMarker> = {
+      provider,
       cwd,
       project: basename(cwd),
-      transcriptPath: payload.transcript_path,
+      transcriptPath: provider === 'claude' ? payload.transcript_path : undefined,
       state: a.state,
       activity: a.activity,
       file: a.file,

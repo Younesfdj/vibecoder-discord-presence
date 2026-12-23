@@ -16,7 +16,7 @@
 import { Separator, confirm, input, select } from '@inquirer/prompts';
 import { configPath } from '../core/paths';
 import { DEFAULT_CONFIG, readUserConfig, resolveTheme, saveUserConfig } from '../core/config';
-import { renderPresence } from '../core/presence';
+import { renderActivity, renderPresence } from '../core/presence';
 import { THEMES, THEME_MANIFEST } from '../themes/index';
 import { isProcessAlive, readLock } from '../core/daemon-state';
 import { ui } from '../ui';
@@ -55,19 +55,22 @@ function box(lines: string[], title: string): string {
 }
 
 /** Render an ASCII mock of the Discord card for a theme. */
-function previewCard(theme: Theme): string {
+function previewCard(theme: Theme, config?: UserConfig): string {
   const now = Date.now();
-  const p = renderPresence(theme, sampleState(now), now);
+  const sample = sampleState(now);
+  const p = config
+    ? renderActivity(config, { ...sample, providers: ['claude', 'codex'], sessionCount: 2 }, now)
+    : renderPresence(theme, sample, now);
 
   const lines: string[] = [];
-  lines.push(`icon:  ${p.largeImageKey ?? '(none)'}`);
+  lines.push(`icon:  ${p.largeImageText ?? p.largeImageKey ?? '(none)'}`);
   lines.push('');
   lines.push(APP_NAME);
   if (p.details) lines.push(p.details);
   if (p.state) lines.push(p.state);
   if (p.startTimestamp) lines.push('elapsed 01:23');
   if (p.smallImageKey)
-    lines.push(`badge: ${p.smallImageKey}${p.smallImageText ? ` (${p.smallImageText})` : ''}`);
+    lines.push(`badge: ${p.smallImageText ?? p.smallImageKey}`);
   if (p.buttons?.length) lines.push(p.buttons.map((b) => `[ ${b.label} ]`).join(' '));
 
   // Compact (member-list) line: 'name' keeps the "Playing <app>" form; the other
@@ -199,7 +202,7 @@ function applyNote(): string {
   if (lock && isProcessAlive(lock.pid)) {
     return 'Your live card will update within ~15s.';
   }
-  return 'It will apply next time you start Claude Code with Discord open.';
+  return 'It will apply next time you use Claude Code or Codex with Discord open.';
 }
 
 export async function config(args: string[] = []): Promise<void> {
@@ -207,7 +210,7 @@ export async function config(args: string[] = []): Promise<void> {
 
   if (args.includes('--show')) {
     console.log(`${ui.dim('theme:')} ${ui.accent(current.theme)}\n`);
-    console.log(previewCard(resolveTheme(current)));
+    console.log(previewCard(resolveTheme(current), current));
     return;
   }
 
@@ -222,11 +225,52 @@ export async function config(args: string[] = []): Promise<void> {
     console.log(
       `\n${ui.title('Customize your Discord presence')} ${ui.dim('— Ctrl+C to cancel')}\n`,
     );
-    console.log(
-      ui.dim(
-        'Tip: text fields accept placeholders like {project} {branch} {model} {file} {activity} {elapsed}.\n',
-      ),
-    );
+    console.log(previewCard(resolveTheme(current), current));
+    const action = await select({
+      message: 'What would you like to change?',
+      choices: [
+        { name: 'Choose a preset', value: 'preset' },
+        { name: 'Show or hide the elapsed timer', value: 'timer' },
+        { name: 'Mascot artwork', value: 'mascots' },
+        { name: 'Edit text, images, and buttons', value: 'advanced' },
+        { name: 'Exit', value: 'exit' },
+      ],
+    });
+    if (action === 'exit') return;
+    if (action !== 'preset') {
+      let next = current;
+      switch (action) {
+        case 'timer': {
+          const timer = await confirm({ message: 'Show elapsed time?', default: resolveTheme(current).timer });
+          next = { ...current, overrides: { ...current.overrides, timer } };
+          break;
+        }
+        case 'mascots': {
+          const art = await select({
+            message: 'Which images should Discord use?',
+            choices: [
+              { name: 'Animated Claude Code and Codex mascots', value: 'animated' },
+              { name: 'Images from the selected theme', value: 'theme' },
+            ],
+          });
+          next = { ...current, showMascots: art === 'animated' };
+          break;
+        }
+        case 'advanced': {
+          console.log(ui.dim('Text can include {activity}, {elapsed}, {project}, {branch}, {model}, or {file}.'));
+          const edited = await editThemeMenu(resolveTheme(current));
+          if (!edited) return;
+          next = { ...current, theme: 'custom', overrides: edited };
+          break;
+        }
+      }
+      console.log(previewCard(resolveTheme(next), next));
+      if (await confirm({ message: 'Save these changes?' })) {
+        saveUserConfig(next);
+        console.log(applyNote());
+      }
+      return;
+    }
 
     // Built-in choices are derived from the theme manifest (single source of
     // truth); `custom` is appended as the always-available escape hatch.
@@ -257,7 +301,7 @@ export async function config(args: string[] = []): Promise<void> {
         console.log(ui.warn('Cancelled — no changes saved.'));
         return;
       }
-      next = { theme: 'custom', overrides: edited, clientId: current.clientId };
+      next = { ...current, theme: 'custom', overrides: edited };
     } else {
       console.log(`\n${previewCard(THEMES[theme]!)}\n`);
       const action = await select({
@@ -269,14 +313,14 @@ export async function config(args: string[] = []): Promise<void> {
         ],
       });
       if (action === 'asis') {
-        next = { theme: theme as UserConfig['theme'], overrides: {}, clientId: current.clientId };
+        next = { ...current, theme: theme as UserConfig['theme'], overrides: {} };
       } else {
         const edited = await editThemeMenu(structuredClone(THEMES[theme]!));
         if (!edited) {
           console.log(ui.warn('Cancelled — no changes saved.'));
           return;
         }
-        next = { theme: 'custom', overrides: edited, clientId: current.clientId };
+        next = { ...current, theme: 'custom', overrides: edited };
       }
     }
 

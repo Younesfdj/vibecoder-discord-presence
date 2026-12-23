@@ -23,10 +23,10 @@ import {
   writeDaemonStatus,
 } from '../core/daemon-state';
 import { configPath } from '../core/paths';
-import { readUserConfig, resolveClientId, resolveTheme } from '../core/config';
+import { readUserConfig, resolveClientId } from '../core/config';
 import { PRUNE_AFTER_MS, aggregate, readMarkers, removeSessionMarker } from '../core/state';
 import { readTranscriptMeta } from '../provider/transcript';
-import { renderPresence } from '../core/presence';
+import { renderActivity } from '../core/presence';
 import { DiscordPresence } from './discord';
 
 /** How often we reconcile markers -> Discord. */
@@ -98,8 +98,8 @@ export async function startDaemon(_args: string[] = []): Promise<void> {
       state.model ??= meta.model;
       state.branch ??= meta.branch;
       state.tokens ??= meta.tokens;
-      const theme = resolveTheme(readUserConfig(configPath()));
-      await discord.setActivity(renderPresence(theme, state, now));
+      const config = readUserConfig(configPath());
+      await discord.setActivity(renderActivity(config, state, now));
       writeDaemonStatus({
         pid: process.pid,
         connected: discord.isConnected,

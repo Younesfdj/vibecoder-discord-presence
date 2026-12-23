@@ -18,7 +18,7 @@ function helpText(): string {
     `${ui.title('vdp')} ${ui.dim('— vibecoder-discord-presence')}`,
     '',
     ui.bold('Usage:'),
-    row('install', 'Add Claude Code hooks (~/.claude/settings.json)'),
+    row('install [claude|codex|both]', 'Install provider hooks (defaults to Claude Code)'),
     row('stop', 'Stop the running daemon'),
     row('restart', 'Restart the daemon'),
     row('uninstall', 'Remove hooks, stop the daemon, restore settings'),
@@ -49,6 +49,8 @@ export async function run(argv: string[]): Promise<void> {
       return (await import('./commands/status')).status(rest);
     case 'hook':
       return (await import('./provider/claude-code')).runHook(rest);
+    case 'codex-hook':
+      return (await import('./provider/claude-code')).runHook(rest, 'codex');
     case 'daemon':
       return (await import('./daemon/index')).startDaemon(rest);
     case '--version':

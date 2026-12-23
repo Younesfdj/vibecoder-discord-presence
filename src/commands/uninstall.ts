@@ -11,7 +11,7 @@
  * behind as a safety net.
  */
 import { rm } from 'node:fs/promises';
-import { presenceDir } from '../core/paths';
+import { codexHooksPath, presenceDir } from '../core/paths';
 import { readSettings, stripOurHooks, writeSettings } from '../core/settings';
 import { stopDaemon } from '../core/daemon-state';
 import { ui } from '../ui';
@@ -23,11 +23,14 @@ export async function uninstall(args: string[] = []): Promise<void> {
   // after we stop it.
   const settings = await readSettings();
   const { cleaned, removed } = stripOurHooks(settings);
-  await writeSettings(cleaned);
+  if (removed) await writeSettings(cleaned);
+  const path = codexHooksPath();
+  const codex = stripOurHooks(await readSettings(path));
+  if (codex.removed) await writeSettings(codex.cleaned, path);
 
   console.log(`${ui.check} ${ui.bold('vibecoder-discord-presence uninstalled')}`);
   console.log(
-    ui.dim(`  removed ${removed} hook ${removed === 1 ? 'entry' : 'entries'} from settings.json`),
+    ui.dim(`  removed ${removed} hook ${removed === 1 ? 'entry' : 'entries'} from Claude Code and ${codex.removed} from Codex`),
   );
 
   // Always stop the daemon — there are no hooks left to feed it.

@@ -23,6 +23,10 @@ export function claudeDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
+export function codexHooksPath(): string {
+  return path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'hooks.json');
+}
+
 /** Claude Code's settings file we add hooks to. */
 export function settingsPath(): string {
   return path.join(claudeDir(), 'settings.json');
