@@ -5,7 +5,7 @@ the quality gate, and how to add a new theme.
 
 ## Prerequisites
 
-- **Node.js 18+**
+- **Node.js 24** (the CI version)
 - **npm** (the repo uses `package-lock.json`)
 - The **Discord desktop app** if you want to see Rich Presence end-to-end
   (browser Discord can't display it)
