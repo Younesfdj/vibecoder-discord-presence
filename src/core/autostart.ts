@@ -80,6 +80,12 @@ export function enableAutostart(): void {
   }
 }
 
+export function wakeAutostart(): boolean {
+  if (!autostartLoaded()) return false;
+  launchctl('kickstart', service());
+  return true;
+}
+
 export function disableAutostart(): void {
   if (process.platform !== 'darwin') return;
   if (autostartLoaded()) launchctl('bootout', service());

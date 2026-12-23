@@ -5,6 +5,7 @@
  * update: the daemon loads its code at spawn time, so a running daemon keeps the
  * old build until restarted (config changes hot-reload, but code doesn't).
  */
+import { wakeAutostart } from '../core/autostart';
 import { isProcessAlive, readLock, spawnDaemon, stopDaemon } from '../core/daemon-state';
 import { ui } from '../ui';
 
@@ -12,7 +13,7 @@ export async function restart(_args: string[] = []): Promise<void> {
   const old = await stopDaemon();
   if (old) console.log(ui.dim(`  stopped daemon (pid ${old})`));
 
-  spawnDaemon();
+  if (!wakeAutostart()) spawnDaemon();
 
   // Give the fresh daemon a moment to acquire the lock, then report its pid.
   await new Promise((r) => setTimeout(r, 1000));

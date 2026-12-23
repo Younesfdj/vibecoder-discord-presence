@@ -19,6 +19,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { isProcessAlive, readLock, spawnDaemon } from '../core/daemon-state';
+import { autostartLoaded, desktopTrackingSince } from '../core/autostart';
 import { findOwner, readProcesses } from '../core/processes';
 import { readSessionMarker, removeSessionMarker, updateSessionMarker } from '../core/state';
 import type { ActivityState, Provider, SessionMarker } from '../types';
@@ -140,6 +141,7 @@ function activityFor(event: string, payload: HookPayload): Activity {
 function ensureDaemon(): void {
   const lock = readLock();
   if (lock && isProcessAlive(lock.pid)) return; // a live daemon already owns it
+  if (desktopTrackingSince() !== undefined && autostartLoaded()) return;
   spawnDaemon(); // no lock, or a stale one — the daemon's acquireLock settles races
 }
 
