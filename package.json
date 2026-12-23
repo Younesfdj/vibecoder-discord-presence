@@ -7,7 +7,7 @@
     "vdp": "dist/vdp.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=23.5.0 || ^22.13.0 || ^20.17.0"
   },
   "files": [
     "dist",

@@ -27,6 +27,9 @@ and it stays private unless you choose to share more.
 
 ## Install
 
+Use [Node.js 24](https://nodejs.org/) for the recommended setup. The supported
+Node.js versions are listed in [`package.json`](package.json).
+
 ```sh
 npm i -g vibecoder-discord-presence
 ```
@@ -37,10 +40,21 @@ npm i -g vibecoder-discord-presence
 vdp install
 ```
 
-Open your AI coding tool with the Discord **desktop** app running — your status
-shows up on its own. That's the whole setup.
+Start a new Claude Code session with the Discord **desktop** app running. Run
+`vdp status` while the session is open to check the hooks and Discord connection.
 
-> Needs Node 18+ and the Discord desktop app.
+### macOS install permissions
+
+If `npm i -g` fails with `EACCES` under `/usr/local`, install into your own home
+directory and run the executable from there.
+
+```sh
+npm i -g --prefix "$HOME/.local" vibecoder-discord-presence
+"$HOME/.local/bin/vdp" install
+```
+
+Use `"$HOME/.local/bin/vdp" status` to check setup, or add `$HOME/.local/bin` to
+your shell's `PATH` to use the shorter `vdp` command.
 
 ## Themes
 
