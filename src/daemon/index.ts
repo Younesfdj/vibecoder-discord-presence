@@ -25,7 +25,7 @@ import {
 import { configPath } from '../core/paths';
 import { readUserConfig, resolveClientId } from '../core/config';
 import { desktopTrackingSince } from '../core/autostart';
-import { desktopSessions, discordIsOpen, readProcesses } from '../core/processes';
+import { desktopPresenceAllowed, desktopSessions, discordIsOpen, readProcesses } from '../core/processes';
 import { advanceClock, readClock, saveClock } from '../core/session-clock';
 import { PRUNE_AFTER_MS, aggregate, markerIsLive, readMarkers, removeSessionMarker } from '../core/state';
 import { readTranscriptMeta } from '../provider/transcript';
@@ -40,11 +40,12 @@ const IDLE_GRACE_MS = 60 * 1000;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function startDaemon(args: string[] = []): Promise<void> {
-  if (args.includes('--when-discord')) {
+  const desktopOnly = args.includes('--when-discord');
+  if (desktopOnly) {
     const snapshot = readProcesses();
-    if (!snapshot || !discordIsOpen(snapshot)) return;
-    const now = Date.now();
-    if (!aggregate(readMarkers(), now, undefined, snapshot, desktopSessions(snapshot, now, desktopTrackingSince()))) return;
+    if (!desktopPresenceAllowed(snapshot, desktopSessions(snapshot, Date.now(), desktopTrackingSince()))) {
+      return;
+    }
   }
   if (!acquireLock(Date.now())) return; // another daemon already owns the lock
 
@@ -95,7 +96,12 @@ export async function startDaemon(args: string[] = []): Promise<void> {
     const markers = readMarkers();
     const snapshot = readProcesses();
     const desktop = desktopSessions(snapshot, now, desktopTrackingSince());
-    const live = markers.filter((marker) => markerIsLive(marker, now, undefined, snapshot));
+    // Preserve the clock on disk for a Discord reopen while the same app stays open.
+    if (desktopOnly && !desktopPresenceAllowed(snapshot, desktop)) break;
+    const live = markers.filter((marker) =>
+      markerIsLive(marker, now, undefined, snapshot) &&
+      (!desktopOnly || desktop.some((app) => app.provider === (marker.provider ?? 'claude'))),
+    );
     const state = aggregate(live, now, undefined, snapshot, desktop);
     if (snapshot || state) {
       const nextClock = advanceClock(clock, [...live, ...desktop]);

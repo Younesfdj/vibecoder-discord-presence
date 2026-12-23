@@ -56,14 +56,16 @@ cannot be identified, the last hook event still has a 20-minute timeout.
 ### Start automatically with Discord on macOS
 
 Run `vdp autostart enable` once. A per-user LaunchAgent checks for Discord
-Desktop every 15 seconds after login. Opening Discord starts presence when
-Claude or Codex is already open, and opening either coding app while Discord is
-open works too. The desktop timer includes idle time and ends when you quit both
-tracked apps. Auto-start only counts app-open time from when tracking was enabled. Hook events still control the mascot's activity.
+Desktop every 15 seconds after login. It runs presence while Discord Desktop
+and either Claude Desktop or the Codex desktop app are open. This includes
+ChatGPT Desktop builds registered as the Codex app. Quit Discord or both
+coding apps to stop presence. If you reopen Discord while a coding app stayed
+open, the timer resumes from the same start time. Hook events control the
+mascot's activity without sending model prompts.
 
-Use `vdp autostart status` to check the agent and `vdp autostart disable` to
-turn it off. This does not open Discord or change macOS login settings for
-other apps.
+Use `vdp autostart status` to check the agent and `vdp autostart disable` to turn
+it off. The LaunchAgent is installed under your account. It leaves all app
+bundles intact and uses Discord's existing Rich Presence connection.
 
 > Needs Node.js 24 (recommended) and Discord Desktop.
 

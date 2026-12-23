@@ -74,6 +74,10 @@ export function discordIsOpen(snapshot: ProcessSnapshot): boolean {
   );
 }
 
+export function desktopPresenceAllowed(snapshot: ProcessSnapshot | undefined, desktop: SessionMarker[]): boolean {
+  return snapshot !== undefined && desktop.length > 0 && discordIsOpen(snapshot);
+}
+
 export function desktopSessions(
   snapshot: ProcessSnapshot | undefined, now: number, trackingSince?: number,
 ): SessionMarker[] {

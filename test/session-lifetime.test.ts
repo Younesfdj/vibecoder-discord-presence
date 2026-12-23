@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { desktopSessions, discordIsOpen, findOwner, parseProcesses } from '../src/core/processes';
+import { desktopPresenceAllowed, desktopSessions, discordIsOpen, findOwner, parseProcesses } from '../src/core/processes';
 import { aggregate, markerIsLive, STALE_AFTER_MS } from '../src/core/state';
 import { advanceClock } from '../src/core/session-clock';
 import type { SessionMarker } from '../src/types';
@@ -53,4 +53,14 @@ test('clock survives an overlapping provider closing and resets after all tools 
   const finished = advanceClock(both, []);
   assert.equal(finished, undefined);
   assert.equal(advanceClock(finished, [codex!])?.startedAt, codex!.startedAt);
+});
+
+test('automatic presence requires Discord and at least one coding desktop app', () => {
+  const desktop = desktopSessions(snapshot, now, now);
+  assert.ok(desktopPresenceAllowed(snapshot, desktop));
+  assert.ok(desktopPresenceAllowed(snapshot, desktop.slice(1)));
+  assert.equal(desktopPresenceAllowed(snapshot, []), false);
+  const closedDiscord = new Map(snapshot);
+  closedDiscord.delete(700);
+  assert.equal(desktopPresenceAllowed(closedDiscord, desktop), false);
 });

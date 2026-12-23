@@ -52,7 +52,10 @@ export async function status(_args: string[] = []): Promise<void> {
   // Live sessions (independent of the daemon — read straight from markers).
   const snapshot = readProcesses();
   const desktop = desktopSessions(snapshot, now, desktopTrackingSince());
-  const live = aggregate(readMarkers(), now, undefined, snapshot, desktop);
+  const markers = desktop.length
+    ? readMarkers().filter((marker) => desktop.some((app) => app.provider === (marker.provider ?? 'claude')))
+    : readMarkers();
+  const live = aggregate(markers, now, undefined, snapshot, desktop);
   const sessionCount = live?.sessionCount ?? 0;
 
   console.log(`${ui.title('vibecoder-discord-presence')} ${ui.dim('— status')}\n`);
