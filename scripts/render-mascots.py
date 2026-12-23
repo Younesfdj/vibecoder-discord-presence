@@ -1,4 +1,5 @@
 """Render the procedural mascot sprites. Requires Pillow."""
+from argparse import ArgumentParser
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -88,75 +89,36 @@ def clawd_frame(state, phase):
                      y+(8 if blink else 10)), fill='#161312')
     return art
 
-OUTLINE = '#18254e'
-SHADOW = '#3452aa'
-BLUE = '#537cef'
-LIGHT = '#83a7ff'
-SCREEN = '#121e47'
-CYAN = '#8df4ff'
+# Rows in the official Codex v4 atlas. Thinking and browsing add a local cue
+# to the native waiting and review poses.
+CODEX_TRACKS = {
+    'idle': (0, 6),
+    'thinking': (6, 6),
+    'editing': (7, 6),
+    'reading': (8, 6),
+    'running': (1, 8),
+    'browsing': (8, 6),
+    'waiting': (6, 6),
+    'delegating': (3, 4),
+}
 
-def codex_frame(state, phase):
-    art = Image.new('RGBA', (92, 106))
-    draw = ImageDraw.Draw(art)
-    # Pixel geometry, rendered without fractional alpha at the perimeter.
-    head = [0, 0, -1, -1, 0, 0][phase] if state in ('idle', 'thinking') else 0
-    step = (0, 6, 8, 0, -6, -8)[phase] if state == 'running' else 0
-    for x, offset in ((29, min(0, step)), (49, min(0, -step))):
-        draw.rounded_rectangle((x, 76 + offset, x + 15, 94 + offset), radius=5,
-                               fill=SHADOW, outline=OUTLINE, width=2)
-    draw.rounded_rectangle((22, 52, 69, 85), radius=13, fill=BLUE, outline=OUTLINE, width=2)
-    arm = (0, 3, 7, 4, 0, 3)[phase] if state in ('editing', 'delegating') else 0
-    draw.rounded_rectangle((14, 57 + arm, 30, 72 + arm), radius=7, fill=BLUE, outline=OUTLINE, width=2)
-    draw.rounded_rectangle((62, 56 - arm, 78, 72 - arm), radius=7, fill=BLUE, outline=OUTLINE, width=2)
-    # The cloud-shaped hood uses solid, aligned pixels with a dark outline.
-    hood = [(5, 35), (8, 24), (15, 18), (19, 10), (28, 5), (39, 6), (46, 2),
-            (57, 3), (63, 8), (72, 10), (79, 18), (85, 27), (86, 44), (81, 53),
-            (75, 56), (72, 62), (62, 68), (29, 68), (17, 63), (11, 55), (6, 49)]
-    draw.polygon([(x, y + head) for x, y in hood], fill=BLUE, outline=OUTLINE, width=2)
-    draw.line([(12, 27+head), (19, 20+head), (23, 13+head), (30, 9+head),
-               (39, 10+head), (46, 6+head), (55, 7+head)], fill=LIGHT, width=2)
-    draw.rounded_rectangle((16, 24 + head, 75, 58 + head), radius=12,
-                           fill=SCREEN, outline=OUTLINE, width=2)
-    y = 38 + head
-    shift = (-4, -2, 1, 4, 4, 0)[phase] if state in ('reading', 'browsing') else 0
-    if state == 'idle':
-        draw.line([(29, y-4), (34, y), (29, y+4)], fill=CYAN, width=2)
-        if phase != 4:
-            draw.line((47, y+4, 55, y+4), fill=CYAN, width=2)
-    elif state == 'thinking':
-        for i in range(3):
-            x = 33 + 11*i
-            draw.rectangle((x, y-2, x+3, y+1), fill=CYAN if i == phase % 3 else SHADOW)
-    elif state == 'waiting':
-        for x in (40, 48):
-            draw.rectangle((x, y-4, x+3, y+6), fill=CYAN if phase != 4 else SHADOW)
-    elif state == 'running':
-        for x in (28, 42, 56):
-            draw.line([(x, y-4), (x+5, y), (x, y+4)], fill=CYAN if (x+phase*14)%42 != 0 else LIGHT, width=2)
-        draw.line((2, 76-step//2, 12, 76-step//2), fill=LIGHT, width=2)
-    else:
-        for x in (32, 56):
-            draw.rounded_rectangle((x+shift, y-4, x+shift+3, y+5), radius=1, fill=CYAN)
-    if state == 'editing':
-        draw.polygon([(22,78), (61,73), (69,88), (32,95)], fill=OUTLINE)
-        draw.line((31,83, 56,79), fill=CYAN, width=2)
-        draw.line((34,87, 48+2*(phase%3), 85), fill=LIGHT, width=2)
-    elif state == 'reading':
-        draw.polygon([(23,77), (45,81), (65,76), (66,90), (45,96), (23,90)], fill=OUTLINE)
-        draw.polygon([(25,79), (44,83), (44,93), (25,88)], fill=LIGHT)
-        draw.polygon([(46,83), (63,78), (64,88), (46,93)], fill='#d1eaff')
-        draw.line((30+phase%3,84, 41,87), fill=SHADOW, width=1)
+def codex_frame(atlas, state, phase):
+    row, count = CODEX_TRACKS[state]
+    col = phase * count // 6
+    return atlas.crop((col * 192, row * 208 + 8, (col + 1) * 192, row * 208 + 200))
+
+def codex_cue(draw, state, x, y, phase):
+    if state == 'thinking':
+        for index in range(3):
+            left = x + index * 8 - 10
+            draw.rectangle((left, y, left + 3, y + 3),
+                           fill='#60b8f4' if index == phase % 3 else '#244c77')
     elif state == 'browsing':
-        draw.ellipse((37,69,57,90), fill=SCREEN, outline=LIGHT, width=2)
-        draw.ellipse((43,70,51,89), outline=CYAN, width=1)
-        draw.line((39,76+phase%4,55,76+phase%4), fill=CYAN)
-    elif state == 'delegating':
-        for i in range(3):
-            x, y = 28 + 16*i, 79 - (4 if i == phase%3 else 0)
-            draw.rounded_rectangle((x,y,x+10,y+12), radius=2, fill=SCREEN, outline=LIGHT, width=1)
-    return art
+        draw.ellipse((x-7, y-6, x+7, y+8), outline='#244c77', width=2)
+        draw.ellipse((x-3, y-6, x+3, y+8), outline='#60b8f4')
+        draw.line((x-6, y+1, x+6, y+1), fill='#244c77')
 
-def render(claude_state=None, codex_state=None):
+def render(atlas, claude_state=None, codex_state=None):
     pair = claude_state is not None and codex_state is not None
     frames = []
     for phase in range(6):
@@ -170,9 +132,10 @@ def render(claude_state=None, codex_state=None):
             icon(ImageDraw.Draw(canvas), claude_state, x, baseline+15, phase)
         if codex_state:
             x = 192 if pair else 128
-            blue = fit(codex_frame(codex_state, phase), 110 if pair else 150,
-                       103 if pair else 150, Image.Resampling.NEAREST)
+            blue = fit(codex_frame(atlas, codex_state, phase), 116 if pair else 169,
+                       116 if pair else 169, Image.Resampling.LANCZOS)
             canvas.alpha_composite(blue, (x-blue.width//2,baseline-blue.height))
+            codex_cue(ImageDraw.Draw(canvas), codex_state, x, baseline + 15, phase)
         frames.append(canvas.resize((512,512), Image.Resampling.NEAREST))
     if pair:
         name = f'duo-{claude_state}-{codex_state}'
@@ -189,9 +152,16 @@ def render(claude_state=None, codex_state=None):
                    duration=timing, loop=0, disposal=2, optimize=True)
 
 if __name__ == '__main__':
+    parser = ArgumentParser()
+    parser.add_argument('codex_atlas', type=Path, help='official codex-spritesheet-v4.webp')
+    args = parser.parse_args()
+    with Image.open(args.codex_atlas) as image:
+        if image.size != (1536, 1872):
+            parser.error('Expected the 1536×1872 Codex v4 atlas')
+        atlas = image.convert('RGBA')
     for claude_state in states:
-        render(claude_state=claude_state)
+        render(atlas, claude_state=claude_state)
         for codex_state in states:
-            render(claude_state=claude_state, codex_state=codex_state)
+            render(atlas, claude_state=claude_state, codex_state=codex_state)
     for codex_state in states:
-        render(codex_state=codex_state)
+        render(atlas, codex_state=codex_state)
