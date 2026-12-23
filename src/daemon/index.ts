@@ -41,12 +41,12 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 
 export async function startDaemon(args: string[] = []): Promise<void> {
   const desktopOnly = args.includes('--when-discord');
-  if (desktopOnly) {
-    const snapshot = readProcesses();
-    if (!desktopPresenceAllowed(snapshot, desktopSessions(snapshot, Date.now(), desktopTrackingSince()))) {
-      return;
-    }
-  }
+  // macOS may throttle process inspection in a GUI LaunchAgent.
+  const snapshotTimeout = desktopOnly ? 6000 : undefined;
+  let initialSnapshot = desktopOnly ? readProcesses(snapshotTimeout) : undefined;
+  if (desktopOnly && !desktopPresenceAllowed(
+    initialSnapshot, desktopSessions(initialSnapshot, Date.now(), desktopTrackingSince()),
+  )) return;
   if (!acquireLock(Date.now())) return; // another daemon already owns the lock
 
   // The Discord app id is fixed for the connection's lifetime (changing it needs
@@ -91,10 +91,18 @@ export async function startDaemon(args: string[] = []): Promise<void> {
 
   let idleSince: number | null = null;
   let clock = readClock();
+  let missedSnapshots = 0;
   while (running) {
     const now = Date.now();
     const markers = readMarkers();
-    const snapshot = readProcesses();
+    const snapshot = initialSnapshot ?? readProcesses(snapshotTimeout);
+    initialSnapshot = undefined;
+    if (desktopOnly && !snapshot) {
+      if (++missedSnapshots >= 2) break;
+      await sleep(TICK_MS);
+      continue;
+    }
+    missedSnapshots = 0;
     const desktop = desktopSessions(snapshot, now, desktopTrackingSince());
     // Preserve the clock on disk for a Discord reopen while the same app stays open.
     if (desktopOnly && !desktopPresenceAllowed(snapshot, desktop)) break;

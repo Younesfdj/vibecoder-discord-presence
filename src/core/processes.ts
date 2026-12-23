@@ -23,11 +23,11 @@ export function parseProcesses(output: string): ProcessSnapshot {
   return processes;
 }
 
-export function readProcesses(): ProcessSnapshot | undefined {
+export function readProcesses(timeout = 1500): ProcessSnapshot | undefined {
   if (process.platform !== 'darwin' || !process.getuid) return undefined;
   try {
     const output = execFileSync('/bin/ps', ['-ww', '-U', String(process.getuid()), '-o', 'pid=,ppid=,lstart=,comm='], {
-      encoding: 'utf8', timeout: 1500, env: { ...process.env, LC_ALL: 'C' },
+      encoding: 'utf8', timeout, env: { ...process.env, LC_ALL: 'C' },
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     const processes = parseProcesses(output);
@@ -58,7 +58,7 @@ function desktopProvider(executable: string): Provider | undefined {
   if (!codexBundles.has(bundle)) {
     try {
       const id = execFileSync('/usr/bin/plutil', ['-extract', 'CFBundleIdentifier', 'raw', '-o', '-', bundle + '/Contents/Info.plist'], {
-        encoding: 'utf8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'],
+        encoding: 'utf8', timeout: 4000, stdio: ['ignore', 'pipe', 'ignore'],
       }).trim();
       codexBundles.set(bundle, id === 'com.openai.codex');
     } catch {
