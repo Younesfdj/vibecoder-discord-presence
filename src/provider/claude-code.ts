@@ -19,7 +19,8 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { isProcessAlive, readLock, spawnDaemon } from '../core/daemon-state';
-import { removeSessionMarker, updateSessionMarker } from '../core/state';
+import { findOwner, readProcesses } from '../core/processes';
+import { readSessionMarker, removeSessionMarker, updateSessionMarker } from '../core/state';
 import type { ActivityState, Provider, SessionMarker } from '../types';
 
 interface HookPayload {
@@ -158,8 +159,13 @@ export async function runHook(args: string[] = [], provider: Provider = 'claude'
     const now = Date.now();
     const cwd = payload.cwd ?? process.cwd();
     const a = activityFor(event, payload);
+    const previous = readSessionMarker(id);
+    const previousOwner = previous?.owner;
+    const owner = (event === 'session-start' ? undefined : previousOwner) ??
+      findOwner(readProcesses(), process.ppid, provider);
     const patch: Partial<SessionMarker> = {
       provider,
+      owner,
       cwd,
       project: basename(cwd),
       transcriptPath: provider === 'claude' ? payload.transcript_path : undefined,
@@ -167,10 +173,9 @@ export async function runHook(args: string[] = [], provider: Provider = 'claude'
       activity: a.activity,
       file: a.file,
     };
-    // A genuine (re)start resets the elapsed timer so it counts from when you
-    // opened Claude Code — but an auto-compaction is mid-session housekeeping
-    // and must keep the original start time.
-    if (event === 'session-start' && payload.source !== 'compact') {
+    if (owner) {
+      patch.startedAt = Math.max(owner.startedAt, previous?.startedAt ?? now);
+    } else if (event === 'session-start' && payload.source !== 'compact') {
       patch.startedAt = now;
     }
     updateSessionMarker(id, patch, now);

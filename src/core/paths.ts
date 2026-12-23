@@ -47,6 +47,10 @@ export function statePath(): string {
   return path.join(presenceDir(), 'state.json');
 }
 
+export function clockPath(): string {
+  return path.join(presenceDir(), 'clock.json');
+}
+
 /** Singleton lock so only one daemon runs. */
 export function lockPath(): string {
   return path.join(presenceDir(), 'daemon.lock');

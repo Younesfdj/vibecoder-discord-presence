@@ -17,6 +17,8 @@ import {
   readDaemonStatus,
   readLock,
 } from '../core/daemon-state';
+import { desktopTrackingSince } from '../core/autostart';
+import { desktopSessions, readProcesses } from '../core/processes';
 import { aggregate, readMarkers } from '../core/state';
 import { ui } from '../ui';
 
@@ -48,7 +50,9 @@ export async function status(_args: string[] = []): Promise<void> {
   const discordConnected = dsFresh && ds.connected;
 
   // Live sessions (independent of the daemon — read straight from markers).
-  const live = aggregate(readMarkers(), now);
+  const snapshot = readProcesses();
+  const desktop = desktopSessions(snapshot, now, desktopTrackingSince());
+  const live = aggregate(readMarkers(), now, undefined, snapshot, desktop);
   const sessionCount = live?.sessionCount ?? 0;
 
   console.log(`${ui.title('vibecoder-discord-presence')} ${ui.dim('— status')}\n`);
@@ -83,5 +87,6 @@ export async function status(_args: string[] = []): Promise<void> {
   );
   console.log(`  ${ui.bullet} live sessions     ${ui.bold(String(sessionCount))}`);
   if (live?.providers) console.log(`  ${ui.bullet} active tools      ${live.providers.map((p) => p === 'codex' ? 'Codex' : 'Claude Code').join(' + ')}`);
+  if (dsFresh && ds.startedAt) console.log(`  ${ui.bullet} timer started     ${new Date(ds.startedAt).toLocaleString()}`);
   if (live?.activity) console.log(`  ${ui.bullet} current activity  ${ui.accent(live.activity)}`);
 }

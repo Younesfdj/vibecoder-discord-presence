@@ -11,12 +11,14 @@
  * behind as a safety net.
  */
 import { rm } from 'node:fs/promises';
+import { disableAutostart } from '../core/autostart';
 import { codexHooksPath, presenceDir } from '../core/paths';
 import { readSettings, stripOurHooks, writeSettings } from '../core/settings';
 import { stopDaemon } from '../core/daemon-state';
 import { ui } from '../ui';
 
 export async function uninstall(args: string[] = []): Promise<void> {
+  disableAutostart();
   const purge = args.includes('--purge') || args.includes('--all');
 
   // Remove hooks first so a stray in-session event can't respawn the daemon

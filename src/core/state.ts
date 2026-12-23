@@ -12,6 +12,7 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sessionsDir } from './paths';
+import type { ProcessSnapshot } from './processes';
 import type { AggregatedState, Provider, SessionMarker } from '../types';
 
 /** A session is considered dead (excluded from the presence) past this. */
@@ -93,6 +94,15 @@ export function readMarkers(): SessionMarker[] {
   return out;
 }
 
+export function markerIsLive(
+  marker: SessionMarker, now: number, staleAfterMs = STALE_AFTER_MS, snapshot?: ProcessSnapshot,
+): boolean {
+  if (marker.owner && snapshot) {
+    return snapshot.get(marker.owner.pid)?.startedAt === marker.owner.startedAt;
+  }
+  return now - marker.heartbeat <= staleAfterMs;
+}
+
 /**
  * Merge the live markers (fresh heartbeat) into a single view for the daemon.
  * The "current" session is the one with the most recent heartbeat — its
@@ -102,18 +112,24 @@ export function aggregate(
   markers: SessionMarker[],
   now: number,
   staleAfterMs = STALE_AFTER_MS,
+  snapshot?: ProcessSnapshot,
+  desktop: SessionMarker[] = [],
 ): AggregatedState | null {
-  const live = markers.filter((m) => now - m.heartbeat <= staleAfterMs);
+  const active = markers.filter((m) => markerIsLive(m, now, staleAfterMs, snapshot));
+  const live = [...active];
+  for (const marker of desktop) {
+    if (!live.some((m) => (m.provider ?? 'claude') === marker.provider)) live.push(marker);
+  }
   if (live.length === 0) return null;
 
-  const current = live.reduce((a, b) => (b.heartbeat > a.heartbeat ? b : a));
+  const current = (active.length ? active : live).reduce((a, b) => (b.heartbeat > a.heartbeat ? b : a));
   const latest: Partial<Record<Provider, SessionMarker>> = {};
   for (const marker of live) {
     const provider = marker.provider ?? 'claude';
     const previous = latest[provider];
     if (!previous || marker.heartbeat > previous.heartbeat) latest[provider] = marker;
   }
-  const startedAt = live.reduce((min, m) => Math.min(min, m.startedAt), Infinity);
+  const startedAt = Math.min(...live.map((m) => m.startedAt), ...desktop.map((m) => m.startedAt));
 
   return {
     sessionCount: live.length,

@@ -69,10 +69,16 @@ export interface UserConfig {
 
 export type Provider = "claude" | "codex";
 
+export interface ProcessIdentity {
+  pid: number;
+  startedAt: number;
+}
+
 /** One live session, written by a provider hook. */
 export interface SessionMarker {
   id: string;
   provider?: Provider;
+  owner?: ProcessIdentity;
   startedAt: number; // epoch ms
   heartbeat: number; // epoch ms
   cwd?: string;

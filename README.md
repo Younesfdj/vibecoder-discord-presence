@@ -48,8 +48,22 @@ idle, thinking, editing, reading or searching files, running commands, browsing,
 waiting for permission, and delegating when the matching hook event is available.
 The shared Discord application's profile title
 is controlled by its owner. The combined label appears in the member list and
-card's details. Session activity comes from lifecycle hooks and expires if a
-tool closes without sending a session-end event.
+card's details. Session activity comes from lifecycle hooks. On macOS, the timer
+follows the app or CLI process through idle periods and long turns and keeps its
+start time while at least one overlapping tool is still open. If the process
+cannot be identified, the last hook event still has a 20-minute timeout.
+
+### Start automatically with Discord on macOS
+
+Run `vdp autostart enable` once. A per-user LaunchAgent checks for Discord
+Desktop every 15 seconds after login. Opening Discord starts presence when
+Claude or Codex is already open, and opening either coding app while Discord is
+open works too. The desktop timer includes idle time and ends when you quit both
+tracked apps. Auto-start only counts app-open time from when tracking was enabled. Hook events still control the mascot's activity.
+
+Use `vdp autostart status` to check the agent and `vdp autostart disable` to
+turn it off. This does not open Discord or change macOS login settings for
+other apps.
 
 > Needs Node.js 24 (recommended) and Discord Desktop.
 
@@ -100,8 +114,8 @@ paths, or filenames. Anything more is opt-in, and there's no telemetry.
 ## How it works
 
 A small hook fires on each event and writes a marker file. A lightweight
-background process reads it, updates Discord, and exits once you're idle — no
-always-on daemon, no manual start/stop.
+background process reads it, updates Discord, and exits when tracked sessions
+end. The optional macOS agent can start the process when Discord opens.
 
 ## License
 

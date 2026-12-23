@@ -3,7 +3,7 @@
  *
  * Singleton (guarded by the lockfile). Owns the Discord connection. On a fixed
  * tick it:
- *   - reads session markers, drops ones whose heartbeat is stale (crash-safe),
+ *   - checks whether session owners and opted-in desktop apps are still open,
  *   - aggregates the live sessions into one state,
  *   - renders the active theme into a presence payload,
  *   - pushes it to Discord (the Discord layer reconnects transparently),
@@ -24,7 +24,10 @@ import {
 } from '../core/daemon-state';
 import { configPath } from '../core/paths';
 import { readUserConfig, resolveClientId } from '../core/config';
-import { PRUNE_AFTER_MS, aggregate, readMarkers, removeSessionMarker } from '../core/state';
+import { desktopTrackingSince } from '../core/autostart';
+import { desktopSessions, discordIsOpen, readProcesses } from '../core/processes';
+import { advanceClock, readClock, saveClock } from '../core/session-clock';
+import { PRUNE_AFTER_MS, aggregate, markerIsLive, readMarkers, removeSessionMarker } from '../core/state';
 import { readTranscriptMeta } from '../provider/transcript';
 import { renderActivity } from '../core/presence';
 import { DiscordPresence } from './discord';
@@ -36,7 +39,13 @@ const IDLE_GRACE_MS = 60 * 1000;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function startDaemon(_args: string[] = []): Promise<void> {
+export async function startDaemon(args: string[] = []): Promise<void> {
+  if (args.includes('--when-discord')) {
+    const snapshot = readProcesses();
+    if (!snapshot || !discordIsOpen(snapshot)) return;
+    const now = Date.now();
+    if (!aggregate(readMarkers(), now, undefined, snapshot, desktopSessions(snapshot, now, desktopTrackingSince()))) return;
+  }
   if (!acquireLock(Date.now())) return; // another daemon already owns the lock
 
   // The Discord app id is fixed for the connection's lifetime (changing it needs
@@ -80,15 +89,27 @@ export async function startDaemon(_args: string[] = []): Promise<void> {
   });
 
   let idleSince: number | null = null;
+  let clock = readClock();
   while (running) {
     const now = Date.now();
     const markers = readMarkers();
-    const state = aggregate(markers, now);
+    const snapshot = readProcesses();
+    const desktop = desktopSessions(snapshot, now, desktopTrackingSince());
+    const live = markers.filter((marker) => markerIsLive(marker, now, undefined, snapshot));
+    const state = aggregate(live, now, undefined, snapshot, desktop);
+    if (snapshot || state) {
+      const nextClock = advanceClock(clock, [...live, ...desktop]);
+      if (JSON.stringify(nextClock) !== JSON.stringify(clock)) saveClock(nextClock);
+      clock = nextClock;
+    }
+    if (state && clock) state.startedAt = clock.startedAt;
 
     // Delete abandoned markers (a session that never fired SessionEnd) so they
     // don't pile up on disk over time.
     for (const m of markers) {
-      if (now - m.heartbeat > PRUNE_AFTER_MS) removeSessionMarker(m.id);
+      if (!markerIsLive(m, now, PRUNE_AFTER_MS, snapshot) && now - m.heartbeat > PRUNE_AFTER_MS) {
+        removeSessionMarker(m.id);
+      }
     }
 
     if (state) {
@@ -99,11 +120,16 @@ export async function startDaemon(_args: string[] = []): Promise<void> {
       state.branch ??= meta.branch;
       state.tokens ??= meta.tokens;
       const config = readUserConfig(configPath());
-      await discord.setActivity(renderActivity(config, state, now));
+      if (!snapshot || discordIsOpen(snapshot)) {
+        await discord.setActivity(renderActivity(config, state, now));
+      } else if (discord.isConnected) {
+        await discord.destroy();
+      }
       writeDaemonStatus({
         pid: process.pid,
         connected: discord.isConnected,
         sessionCount: state.sessionCount,
+        startedAt: state.startedAt,
         activity: state.activity,
         updatedAt: now,
       });
