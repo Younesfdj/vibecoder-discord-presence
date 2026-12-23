@@ -41,6 +41,7 @@ export const HOOK_EVENTS: ReadonlyArray<{ name: string; arg: string }> = [
 
 export const CODEX_HOOK_EVENTS = [
   { name: 'SessionStart', arg: 'session-start' },
+  { name: 'PermissionRequest', arg: 'permission-request' },
   { name: 'UserPromptSubmit', arg: 'user-prompt-submit' },
   { name: 'PreToolUse', arg: 'pre-tool-use' },
   { name: 'Stop', arg: 'stop' },

@@ -104,13 +104,13 @@ export function renderPresence(theme: Theme, state: AggregatedState, now: number
 }
 
 const ART_ROOT = 'https://raw.githubusercontent.com/Younesfdj/vibecoder-discord-presence/master/assets/mascots';
-const CLAUDE_ART: Record<ActivityState, string> = {
+const ACTIVITY_ART: Record<ActivityState, string> = {
   idle: 'idle',
   thinking: 'thinking',
   editing: 'editing',
   running: 'running',
   searching: 'reading',
-  browsing: 'reading',
+  browsing: 'browsing',
   delegating: 'delegating',
   waiting: 'waiting',
 };
@@ -129,9 +129,10 @@ export function renderActivity(config: UserConfig, state: AggregatedState, now: 
   }
   if (config.showMascots ?? (config.theme === 'minimal' || codex)) {
     const base = (config.mascotAssetBaseUrl ?? ART_ROOT).replace(/\/+$/, '');
-    const claudeArt = CLAUDE_ART[state.claudeState ?? 'idle'] ?? 'idle';
+    const claudeArt = ACTIVITY_ART[state.claudeState ?? 'idle'] ?? 'idle';
+    const codexArt = ACTIVITY_ART[state.codexState ?? 'idle'] ?? 'idle';
     if (claude && codex) {
-      payload.largeImageKey = `${base}/duo-${claudeArt}.gif`;
+      payload.largeImageKey = `${base}/duo-${claudeArt}-${codexArt}.gif`;
       payload.largeImageText = 'Claude Code + Codex';
       delete payload.smallImageKey;
       delete payload.smallImageText;
@@ -139,7 +140,7 @@ export function renderActivity(config: UserConfig, state: AggregatedState, now: 
       payload.largeImageKey = config.mascotUrls?.claude ?? `${base}/claude-${claudeArt}.gif`;
       payload.largeImageText = 'Claude Code';
     } else {
-      payload.largeImageKey = config.mascotUrls?.codex ?? `${base}/codex.gif`;
+      payload.largeImageKey = config.mascotUrls?.codex ?? `${base}/codex-${codexArt}.gif`;
       payload.largeImageText = 'Codex';
     }
   }

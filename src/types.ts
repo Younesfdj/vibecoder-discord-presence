@@ -93,6 +93,8 @@ export interface AggregatedState {
   providers?: Provider[];
   /** Latest Claude Code activity, even when Codex updated more recently. */
   claudeState?: ActivityState;
+  /** Latest Codex activity, independent of Claude Code. */
+  codexState?: ActivityState;
   startedAt: number; // earliest start across live sessions
   transcriptPath?: string; // current session's transcript, for daemon enrichment
   project?: string;

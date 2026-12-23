@@ -77,7 +77,13 @@ function toolActivity(payload: HookPayload): Activity {
       return { state: 'searching', activity: file ? `Reading ${file}` : 'Reading', file };
     case 'apply_patch':
       return { state: 'editing', activity: 'Editing files' };
-    case 'exec_command':
+    case 'exec_command': {
+      const command = payload.tool_input?.cmd ?? payload.tool_input?.command;
+      if (typeof command === 'string' && /^\s*(?:rg|grep|cat|head|tail|less|find|ls)\s/.test(command)) {
+        return { state: 'searching', activity: 'Reading or searching files' };
+      }
+      return { state: 'running', activity: 'Running a command' };
+    }
     case 'Bash':
       return { state: 'running', activity: 'Running a command' };
     case 'Grep':
@@ -86,9 +92,12 @@ function toolActivity(payload: HookPayload): Activity {
       return { state: 'searching', activity: 'Searching the codebase' };
     case 'WebFetch':
     case 'WebSearch':
+    case 'web.run':
+    case 'web__run':
       return { state: 'browsing', activity: 'Browsing the web' };
     case 'Task':
     case 'Agent':
+    case 'spawn_agent':
       return { state: 'delegating', activity: 'Running a subagent' };
     default:
       return { state: 'running', activity: tool ? `Using ${tool}` : 'Working' };
@@ -103,6 +112,8 @@ function activityFor(event: string, payload: HookPayload): Activity {
       return { state: 'thinking', activity: 'Thinking' };
     case 'pre-tool-use':
       return toolActivity(payload);
+    case 'permission-request':
+      return { state: 'waiting', activity: 'Waiting for permission' };
     case 'notification':
       // Notification fires both for permission prompts and the 60s idle wait;
       // only the former is really "waiting for permission".

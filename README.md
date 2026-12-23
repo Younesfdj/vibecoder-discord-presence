@@ -43,8 +43,9 @@ hooks. Start a new Claude Code session to pick up changes to its hooks.
 Keep Discord Desktop running and use `vdp status` to check both providers.
 
 When both tools have active sessions, VDP shows **Claude Code + Codex** on a
-single card with both mascots side by side in the large image. Claude's artwork
-follows its own latest activity, even when Codex was the last tool to update.
+single card with both mascots side by side in the large image. Each mascot follows its own latest activity. The artwork distinguishes
+idle, thinking, editing, reading or searching files, running commands, browsing,
+waiting for permission, and delegating when the matching hook event is available.
 The shared Discord application's profile title
 is controlled by its owner. The combined label appears in the member list and
 card's details. Session activity comes from lifecycle hooks and expires if a
