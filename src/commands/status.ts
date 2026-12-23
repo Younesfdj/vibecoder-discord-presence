@@ -8,15 +8,17 @@
  *   - the Discord connection state (from the daemon's status file),
  *   - how many Claude Code sessions are currently live.
  */
-import { configPath } from '../core/paths';
+import { codexHooksPath, configPath } from '../core/paths';
 import { readUserConfig, resolveClientId } from '../core/config';
-import { HOOK_EVENTS, isOurEntry, readSettings } from '../core/settings';
+import { CODEX_HOOK_EVENTS, HOOK_EVENTS, isOurEntry, readSettings } from '../core/settings';
 import {
   DAEMON_STATUS_STALE_MS,
   isProcessAlive,
   readDaemonStatus,
   readLock,
 } from '../core/daemon-state';
+import { desktopTrackingSince } from '../core/autostart';
+import { desktopSessions, readProcesses } from '../core/processes';
 import { aggregate, readMarkers } from '../core/state';
 import { ui } from '../ui';
 
@@ -27,6 +29,11 @@ export async function status(_args: string[] = []): Promise<void> {
   const settings = await readSettings();
   const installed = HOOK_EVENTS.filter((e) => (settings.hooks?.[e.name] ?? []).some(isOurEntry));
   const hooksOk = installed.length === HOOK_EVENTS.length;
+
+  const codex = await readSettings(codexHooksPath());
+  const codexCount = CODEX_HOOK_EVENTS.filter((event) =>
+    (codex.hooks?.[event.name] ?? []).some(isOurEntry),
+  ).length;
 
   // Discord application id configured?
   const clientId = resolveClientId(readUserConfig(configPath()));
@@ -43,16 +50,24 @@ export async function status(_args: string[] = []): Promise<void> {
   const discordConnected = dsFresh && ds.connected;
 
   // Live sessions (independent of the daemon — read straight from markers).
-  const live = aggregate(readMarkers(), now);
+  const snapshot = readProcesses();
+  const desktop = desktopSessions(snapshot, now, desktopTrackingSince());
+  const markers = desktop.length
+    ? readMarkers().filter((marker) => desktop.some((app) => app.provider === (marker.provider ?? 'claude')))
+    : readMarkers();
+  const live = aggregate(markers, now, undefined, snapshot, desktop);
   const sessionCount = live?.sessionCount ?? 0;
 
   console.log(`${ui.title('vibecoder-discord-presence')} ${ui.dim('— status')}\n`);
   console.log(
-    `  ${mark(hooksOk)} hooks installed   ${
+    `  ${mark(hooksOk)} Claude Code hooks ${
       hooksOk
         ? ui.dim(`(${installed.length}/${HOOK_EVENTS.length})`)
         : ui.warn(`(${installed.length}/${HOOK_EVENTS.length} — run \`vdp install\`)`)
     }`,
+  );
+  console.log(
+    `  ${mark(codexCount === CODEX_HOOK_EVENTS.length)} Codex hooks       (${codexCount}/${CODEX_HOOK_EVENTS.length})`,
   );
   console.log(
     `  ${mark(clientIdOk)} Discord app id    ${
@@ -74,5 +89,7 @@ export async function status(_args: string[] = []): Promise<void> {
     }`,
   );
   console.log(`  ${ui.bullet} live sessions     ${ui.bold(String(sessionCount))}`);
+  if (live?.providers) console.log(`  ${ui.bullet} active tools      ${live.providers.map((p) => p === 'codex' ? 'Codex' : 'Claude Code').join(' + ')}`);
+  if (dsFresh && ds.startedAt) console.log(`  ${ui.bullet} timer started     ${new Date(ds.startedAt).toLocaleString()}`);
   if (live?.activity) console.log(`  ${ui.bullet} current activity  ${ui.accent(live.activity)}`);
 }

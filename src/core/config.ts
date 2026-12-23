@@ -36,6 +36,16 @@ function stripBom(s: string): string {
   return s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
 }
 
+function httpsUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Read and shallow-validate config.json, falling back to defaults. */
 export function readUserConfig(configPath: string): UserConfig {
   try {
@@ -49,6 +59,12 @@ export function readUserConfig(configPath: string): UserConfig {
           : DEFAULT_CONFIG.theme,
       overrides:
         typeof parsed.overrides === 'object' && parsed.overrides !== null ? parsed.overrides : {},
+      mascotAssetBaseUrl: httpsUrl(parsed.mascotAssetBaseUrl),
+      showMascots: typeof parsed.showMascots === 'boolean' ? parsed.showMascots : undefined,
+      mascotUrls: {
+        claude: httpsUrl(parsed.mascotUrls?.claude),
+        codex: httpsUrl(parsed.mascotUrls?.codex),
+      },
       clientId: typeof parsed.clientId === 'string' ? parsed.clientId : undefined,
     };
   } catch {

@@ -22,6 +22,7 @@ export interface DaemonStatus {
   pid: number;
   connected: boolean;
   sessionCount: number;
+  startedAt?: number;
   activity?: string;
   updatedAt: number;
 }

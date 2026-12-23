@@ -8,9 +8,10 @@
  */
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { configPath, entryPath, presenceDir, sessionsDir } from '../core/paths';
+import { codexHooksPath, configPath, entryPath, presenceDir, sessionsDir } from '../core/paths';
 import { DEFAULT_CONFIG } from '../core/config';
 import {
+  CODEX_HOOK_EVENTS,
   HOOK_EVENTS,
   backupSettings,
   mergeHooks,
@@ -19,7 +20,10 @@ import {
 } from '../core/settings';
 import { ui } from '../ui';
 
-export async function install(_args: string[] = []): Promise<void> {
+export async function install([target = 'claude']: string[] = []): Promise<void> {
+  if (target !== 'claude' && target !== 'codex' && target !== 'both') {
+    throw new Error('Usage: vdp install [claude|codex|both]');
+  }
   await mkdir(sessionsDir(), { recursive: true });
 
   // Default config — only if the user doesn't already have one.
@@ -28,15 +32,21 @@ export async function install(_args: string[] = []): Promise<void> {
     await writeFile(configPath(), `${JSON.stringify(DEFAULT_CONFIG, null, 2)}\n`);
   }
 
-  const existing = await readSettings();
-  const backupPath = await backupSettings(existing);
-  await writeSettings(mergeHooks(existing, entryPath()));
-
-  console.log(`${ui.check} ${ui.bold('vibecoder-discord-presence installed')}`);
-  console.log(`  ${ui.dim('hooks:')}  ${HOOK_EVENTS.map((e) => e.name).join(', ')}`);
-  console.log(`  ${ui.dim('config:')} ${ui.accent(configPath())}`);
-  if (backupPath) console.log(`  ${ui.dim('backup:')} ${ui.accent(backupPath)}`);
-  console.log(
-    `\n${ui.dim('Open Claude Code with Discord running and your presence will appear.')}`,
-  );
+  if (target !== 'codex') {
+    const existing = await readSettings();
+    const backup = await backupSettings(existing);
+    await writeSettings(mergeHooks(existing, entryPath()));
+    console.log(`${ui.check} Claude Code hooks installed (${HOOK_EVENTS.length})`);
+    if (backup) console.log(`  Backup: ${backup}`);
+  }
+  if (target !== 'claude') {
+    const path = codexHooksPath();
+    const existing = await readSettings(path);
+    const backup = await backupSettings(existing, path);
+    await writeSettings(mergeHooks(existing, entryPath(), CODEX_HOOK_EVENTS, 'codex-hook'), path);
+    console.log(`${ui.check} Codex hooks installed (${CODEX_HOOK_EVENTS.length})`);
+    if (backup) console.log(`  Backup: ${backup}`);
+    console.log('In a new Codex session, open /hooks and review the VDP hooks.');
+  }
+  console.log(`  Config: ${configPath()}`);
 }

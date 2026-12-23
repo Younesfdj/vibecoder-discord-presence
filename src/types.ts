@@ -61,11 +61,24 @@ export interface UserConfig {
   overrides?: Partial<Theme>;
   /** Override the Discord application id (defaults to the shared "vibecoder" app). */
   clientId?: string;
+  mascotUrls?: Partial<Record<Provider, string>>;
+  showMascots?: boolean;
+  /** Base HTTPS URL for the bundled activity artwork. */
+  mascotAssetBaseUrl?: string;
 }
 
-/** One live Claude Code session, written by the hook provider. */
+export type Provider = "claude" | "codex";
+
+export interface ProcessIdentity {
+  pid: number;
+  startedAt: number;
+}
+
+/** One live session, written by a provider hook. */
 export interface SessionMarker {
   id: string;
+  provider?: Provider;
+  owner?: ProcessIdentity;
   startedAt: number; // epoch ms
   heartbeat: number; // epoch ms
   cwd?: string;
@@ -83,6 +96,11 @@ export interface SessionMarker {
 /** Live sessions merged into a single view the daemon renders. */
 export interface AggregatedState {
   sessionCount: number;
+  providers?: Provider[];
+  /** Latest Claude Code activity, even when Codex updated more recently. */
+  claudeState?: ActivityState;
+  /** Latest Codex activity, independent of Claude Code. */
+  codexState?: ActivityState;
   startedAt: number; // earliest start across live sessions
   transcriptPath?: string; // current session's transcript, for daemon enrichment
   project?: string;

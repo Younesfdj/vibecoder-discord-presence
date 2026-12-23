@@ -23,6 +23,10 @@ export function claudeDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
 }
 
+export function codexHooksPath(): string {
+  return path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'hooks.json');
+}
+
 /** Claude Code's settings file we add hooks to. */
 export function settingsPath(): string {
   return path.join(claudeDir(), 'settings.json');
@@ -41,6 +45,10 @@ export function configPath(): string {
 /** Aggregated activity the daemon reads. */
 export function statePath(): string {
   return path.join(presenceDir(), 'state.json');
+}
+
+export function clockPath(): string {
+  return path.join(presenceDir(), 'clock.json');
 }
 
 /** Singleton lock so only one daemon runs. */

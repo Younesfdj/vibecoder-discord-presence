@@ -8,7 +8,7 @@
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { claudeDir, settingsPath } from './paths';
+import { settingsPath } from './paths';
 
 /** Substring that identifies one of our hook commands. */
 export const HOOK_MARKER = 'vdp.js';
@@ -39,13 +39,28 @@ export const HOOK_EVENTS: ReadonlyArray<{ name: string; arg: string }> = [
   { name: 'SessionEnd', arg: 'session-end' },
 ];
 
+export const CODEX_HOOK_EVENTS = [
+  { name: 'SessionStart', arg: 'session-start' },
+  { name: 'PermissionRequest', arg: 'permission-request' },
+  { name: 'UserPromptSubmit', arg: 'user-prompt-submit' },
+  { name: 'PreToolUse', arg: 'pre-tool-use' },
+  { name: 'Stop', arg: 'stop' },
+  { name: 'Interrupt', arg: 'stop' },
+  { name: 'SessionEnd', arg: 'session-end' },
+] as const;
+
+function quote(arg: string): string {
+  if (process.platform === 'win32') return `"${arg}"`;
+  return "'" + arg.replaceAll("'", "'\"'\"'") + "'";
+}
+
 function stripBom(s: string): string {
   return s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
 }
 
-export async function readSettings(): Promise<Settings> {
+export async function readSettings(path = settingsPath()): Promise<Settings> {
   try {
-    const raw = stripBom(await readFile(settingsPath(), 'utf8'));
+    const raw = stripBom(await readFile(path, 'utf8'));
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return {};
     return parsed as Settings;
@@ -55,8 +70,7 @@ export async function readSettings(): Promise<Settings> {
   }
 }
 
-export async function writeSettings(settings: Settings): Promise<void> {
-  const dest = settingsPath();
+export async function writeSettings(settings: Settings, dest = settingsPath()): Promise<void> {
   await mkdir(dirname(dest), { recursive: true });
   const tmp = `${dest}.tmp`;
   await writeFile(tmp, `${JSON.stringify(settings, null, 2)}\n`);
@@ -64,11 +78,11 @@ export async function writeSettings(settings: Settings): Promise<void> {
 }
 
 /** Back up non-empty settings before we touch them. Returns the backup path. */
-export async function backupSettings(settings: Settings): Promise<string | null> {
+export async function backupSettings(settings: Settings, dest = settingsPath()): Promise<string | null> {
   if (Object.keys(settings).length === 0) return null;
   const ts = new Date().toISOString().replace(/[:.]/g, '-');
-  const path = `${settingsPath()}.${ts}.bak`;
-  await mkdir(claudeDir(), { recursive: true });
+  const path = `${dest}.${ts}.bak`;
+  await mkdir(dirname(dest), { recursive: true });
   await writeFile(path, `${JSON.stringify(settings, null, 2)}\n`);
   return path;
 }
@@ -78,20 +92,22 @@ export function isOurEntry(entry: HookEntry): boolean {
   return entry.hooks.some((h) => typeof h.command === 'string' && h.command.includes(HOOK_MARKER));
 }
 
-export function buildEntry(entryPath: string, arg: string): HookEntry {
-  return {
-    matcher: '*',
-    hooks: [{ type: 'command', command: `node "${entryPath}" hook ${arg}` }],
+export function buildEntry(entryPath: string, arg: string, command = 'hook'): HookEntry {
+  const handler = {
+    type: 'command',
+    command: `${quote(process.execPath)} ${quote(entryPath)} ${command} ${arg}`,
   };
+  return command === 'codex-hook' ? { hooks: [handler] } : { matcher: '*', hooks: [handler] };
 }
 
-/** Remove any prior entries of ours, then add fresh ones. Idempotent. */
-export function mergeHooks(settings: Settings, entryPath: string): Settings {
-  const hooks: Record<string, HookEntry[]> = { ...(settings.hooks ?? {}) };
-  for (const event of HOOK_EVENTS) {
-    const existing = (hooks[event.name] ?? []).filter((e) => !isOurEntry(e));
-    existing.push(buildEntry(entryPath, event.arg));
-    hooks[event.name] = existing;
+/** Remove prior entries of ours, then add fresh ones. Idempotent. */
+export function mergeHooks(
+  settings: Settings, entryPath: string, events = HOOK_EVENTS, command = 'hook',
+): Settings {
+  const { cleaned } = stripOurHooks(settings);
+  const hooks: Record<string, HookEntry[]> = { ...cleaned.hooks };
+  for (const event of events) {
+    hooks[event.name] = [...(hooks[event.name] ?? []), buildEntry(entryPath, event.arg, command)];
   }
   return { ...settings, hooks };
 }

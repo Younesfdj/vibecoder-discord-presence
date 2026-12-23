@@ -19,7 +19,7 @@ and it stays private unless you choose to share more.
 | ----------- | ------------ |
 | Claude Code | ✅ supported |
 | Gemini CLI  | 🔜 planned   |
-| Codex       | 🔜 planned   |
+| Codex       | ✅ supported |
 | OpenCode    | 🔜 planned   |
 
 > Built on a provider model — adding a tool only changes how events are read, not
@@ -34,13 +34,40 @@ npm i -g vibecoder-discord-presence
 ## Setup
 
 ```sh
-vdp install
+vdp install both
 ```
 
-Open your AI coding tool with the Discord **desktop** app running — your status
-shows up on its own. That's the whole setup.
+Use `vdp install claude` or `vdp install codex` to set up a single tool.
+For Codex, start a new session and use `/hooks` to review and trust the VDP
+hooks. Start a new Claude Code session to pick up changes to its hooks.
+Keep Discord Desktop running and use `vdp status` to check both providers.
 
-> Needs Node 18+ and the Discord desktop app.
+When both tools have active sessions, VDP shows **Claude Code + Codex** on a
+single card with both mascots side by side in the large image. Each mascot follows its own latest activity. The artwork distinguishes
+idle, thinking, editing, reading or searching files, running commands, browsing,
+waiting for permission, and delegating when the matching hook event is available.
+The shared Discord application's profile title
+is controlled by its owner. The combined label appears in the member list and
+card's details. Session activity comes from lifecycle hooks. On macOS, the timer
+follows the app or CLI process through idle periods and long turns and keeps its
+start time while at least one overlapping tool is still open. If the process
+cannot be identified, the last hook event still has a 20-minute timeout.
+
+### Start automatically with Discord on macOS
+
+Run `vdp autostart enable` once. A per-user LaunchAgent checks for Discord
+Desktop every 15 seconds after login. It runs presence while Discord Desktop
+and either Claude Desktop or the Codex desktop app are open. This includes
+ChatGPT Desktop builds registered as the Codex app. Quit Discord or both
+coding apps to stop presence. If you reopen Discord while a coding app stayed
+open, the timer resumes from the same start time. Hook events control the
+mascot's activity without sending model prompts.
+
+Use `vdp autostart status` to check the agent and `vdp autostart disable` to turn
+it off. The LaunchAgent is installed under your account. It leaves all app
+bundles intact and uses Discord's existing Rich Presence connection.
+
+> Needs Node.js 24 (recommended) and Discord Desktop.
 
 ## Themes
 
@@ -66,18 +93,20 @@ Seven built-ins, from privacy-safe to maximum vibes.
 vdp config
 ```
 
-Pick a theme or build your own — every line, image, and button — with a live
+Choose a preset, toggle the timer or animated mascots, or build your own — every line, image, and button — with a live
 preview as you go.
 
 ## Commands
 
 | Command                    | What it does                                   |
 | -------------------------- | ---------------------------------------------- |
-| `vdp install`              | Set it up                                      |
+| `vdp install [claude\|codex\|both]` | Install provider hooks (defaults to Claude Code) |
 | `vdp config`               | Customize the card                             |
 | `vdp status`               | See what's running                             |
 | `vdp stop` / `vdp restart` | Control the background process                 |
 | `vdp uninstall [--purge]`  | Remove it (`--purge` also deletes your config) |
+
+The mascots are served from the project’s public GitHub repository. Discord fetches the images. Set `mascotUrls.claude` and `mascotUrls.codex` in VDP’s config for custom HTTPS image URLs on single-tool cards. The joint card uses the bundled activity artwork.
 
 ## Privacy
 
@@ -87,8 +116,8 @@ paths, or filenames. Anything more is opt-in, and there's no telemetry.
 ## How it works
 
 A small hook fires on each event and writes a marker file. A lightweight
-background process reads it, updates Discord, and exits once you're idle — no
-always-on daemon, no manual start/stop.
+background process reads it, updates Discord, and exits when tracked sessions
+end. The optional macOS agent can start the process when Discord opens.
 
 ## License
 
